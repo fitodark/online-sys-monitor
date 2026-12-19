@@ -22,7 +22,7 @@
     ],
     "checkpoint": "step-01-andamiaje",
     "files": ["src/server/env.ts", "src/server/app.ts", "src/server/index.ts", "src/web/index.html", "src/web/main.tsx"],
-    "status": "in_progress"
+    "status": "done"
   },
   {
     "id": "E1-T2",
@@ -51,7 +51,7 @@
     ],
     "checkpoint": "step-02-base-datos",
     "files": ["src/server/db/schema.ts", "src/server/db/client.ts", "src/server/migrate.ts", "src/server/env.ts", "drizzle/**"],
-    "status": "pending"
+    "status": "done"
   },
   {
     "id": "E1-T3",

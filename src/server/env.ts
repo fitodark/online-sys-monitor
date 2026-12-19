@@ -30,6 +30,11 @@ const configSchema = z.object({
     .min(1)
     .optional()
     .transform((value) => value ?? null),
+  DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\//, "must be a postgres:// URL"),
+  DATABASE_URL_TEST: z
+    .string()
+    .regex(/^postgres(ql)?:\/\//, "must be a postgres:// URL")
+    .optional(),
 });
 
 export type AppConfig = z.infer<typeof configSchema>;
