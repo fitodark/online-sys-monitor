@@ -21,6 +21,12 @@ export function rawEnv(envFile = ".env"): RawEnv {
   return result;
 }
 
+/** "true" | "false" → boolean, default false. */
+const booleanFlag = z
+  .enum(["true", "false"])
+  .default("false")
+  .transform((value) => value === "true");
+
 const configSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   HOST: z.string().min(1).default("0.0.0.0"),
@@ -35,6 +41,10 @@ const configSchema = z.object({
     .string()
     .regex(/^postgres(ql)?:\/\//, "must be a postgres:// URL")
     .optional(),
+  JWT_SECRET: z.string().min(32, "must be at least 32 characters"),
+  SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(24).default(8),
+  COOKIE_SECURE: booleanFlag,
+  TRUST_PROXY: booleanFlag,
 });
 
 export type AppConfig = z.infer<typeof configSchema>;

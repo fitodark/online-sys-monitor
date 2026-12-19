@@ -105,7 +105,7 @@
     ],
     "checkpoint": "step-04-sesion",
     "files": ["src/server/auth/session.ts", "src/server/auth/middleware.ts", "src/server/env.ts", "tests/server/session.test.ts"],
-    "status": "pending"
+    "status": "done"
   },
   {
     "id": "E1-T5",
