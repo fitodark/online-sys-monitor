@@ -2,15 +2,19 @@ import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
+import { HTTPException } from "hono/http-exception";
 import { csrfGuard, errorBody } from "./auth/middleware.ts";
 import { createAuthRoutes } from "./auth/routes.ts";
 import type { Db } from "./db/client.ts";
 import type { AppConfig } from "./env.ts";
+import type { MslEvent } from "./systems/repo.ts";
+import { createSystemsRoutes } from "./systems/routes.ts";
 
 export type AppDeps = {
   config: AppConfig;
   db: Db;
   now?: () => Date;
+  publish?: (event: MslEvent) => void;
 };
 
 const STATIC_ROOT = "./dist/public";
@@ -39,7 +43,7 @@ function notFoundBody() {
 }
 
 export function createApp(deps: AppDeps): Hono {
-  const { config, db, now } = deps;
+  const { config, db, now, publish } = deps;
   const version = readVersion();
   const app = new Hono();
 
@@ -56,6 +60,7 @@ export function createApp(deps: AppDeps): Hono {
   // so an unknown /api path still answers 404 NOT_FOUND instead of 401.
   app.use("/api/*", csrfGuard());
   app.route("/api/auth", createAuthRoutes({ config, db, now }));
+  app.route("/api/systems", createSystemsRoutes({ config, db, now, publish }));
 
   // Registered after every app.route(...): Hono resolves in registration order.
   app.all("/api/*", (c) => c.json(notFoundBody(), 404));
@@ -73,6 +78,10 @@ export function createApp(deps: AppDeps): Hono {
 
   app.notFound((c) => c.json(notFoundBody(), 404));
   app.onError((error, c) => {
+    // Hono's validator throws this for a body that is not parseable JSON, before zod runs.
+    if (error instanceof HTTPException && error.status === 400) {
+      return c.json(errorBody("VALIDATION_FAILED", "Malformed request"), 400);
+    }
     console.error(JSON.stringify({ level: "error", msg: "unhandled error", error: error.message }));
     return c.json(errorBody("INTERNAL", "Internal server error"), 500);
   });

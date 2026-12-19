@@ -160,7 +160,7 @@
     ],
     "checkpoint": "step-06-api-sistemas",
     "files": ["src/server/systems/repo.ts", "src/server/systems/routes.ts", "src/server/app.ts", "src/server/env.ts", "tests/server/systems.test.ts"],
-    "status": "pending"
+    "status": "done"
   },
   {
     "id": "E2-T1",

@@ -45,6 +45,9 @@ const configSchema = z.object({
   SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(24).default(8),
   COOKIE_SECURE: booleanFlag,
   TRUST_PROXY: booleanFlag,
+  MSL_ENCRYPTION_KEY: z
+    .base64()
+    .refine((value) => Buffer.from(value, "base64").length === 32, "must be 32 bytes in base64"),
 });
 
 export type AppConfig = z.infer<typeof configSchema>;

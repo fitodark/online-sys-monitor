@@ -23,6 +23,7 @@ const config = loadConfig({
   DATABASE_URL: TEST_DATABASE_URL,
   JWT_SECRET: "test-jwt-secret-that-is-at-least-32-characters-long",
   SESSION_TTL_HOURS: "8",
+  MSL_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
 });
 const { sql, db } = createDb(TEST_DATABASE_URL);
 const PASSWORD = "Correct-Horse-12";
