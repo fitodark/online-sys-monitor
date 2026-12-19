@@ -78,7 +78,7 @@
     ],
     "checkpoint": "step-03-seguridad-usuarios",
     "files": ["src/server/security.ts", "src/server/users/users.ts", "src/server/cli/user-create.ts", "src/server/cli/user-disable.ts", "tests/server/security-users.test.ts"],
-    "status": "pending"
+    "status": "done"
   },
   {
     "id": "E1-T4",
