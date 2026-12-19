@@ -2,10 +2,15 @@ import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
+import { csrfGuard, errorBody } from "./auth/middleware.ts";
+import { createAuthRoutes } from "./auth/routes.ts";
+import type { Db } from "./db/client.ts";
 import type { AppConfig } from "./env.ts";
 
 export type AppDeps = {
   config: AppConfig;
+  db: Db;
+  now?: () => Date;
 };
 
 const STATIC_ROOT = "./dist/public";
@@ -30,11 +35,11 @@ function readVersion(): string {
 }
 
 function notFoundBody() {
-  return { error: { code: "NOT_FOUND", message: "Not found" } };
+  return errorBody("NOT_FOUND", "Not found");
 }
 
 export function createApp(deps: AppDeps): Hono {
-  const { config } = deps;
+  const { config, db, now } = deps;
   const version = readVersion();
   const app = new Hono();
 
@@ -47,6 +52,12 @@ export function createApp(deps: AppDeps): Hono {
 
   app.get("/health", (c) => c.json({ status: "ok", version, commit: config.GIT_COMMIT }));
 
+  // CSRF applies to every /api mutation. requireSession is mounted per sub-router, never on /api/*,
+  // so an unknown /api path still answers 404 NOT_FOUND instead of 401.
+  app.use("/api/*", csrfGuard());
+  app.route("/api/auth", createAuthRoutes({ config, db, now }));
+
+  // Registered after every app.route(...): Hono resolves in registration order.
   app.all("/api/*", (c) => c.json(notFoundBody(), 404));
 
   app.use("*", serveStatic({ root: STATIC_ROOT }));
@@ -61,6 +72,10 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   app.notFound((c) => c.json(notFoundBody(), 404));
+  app.onError((error, c) => {
+    console.error(JSON.stringify({ level: "error", msg: "unhandled error", error: error.message }));
+    return c.json(errorBody("INTERNAL", "Internal server error"), 500);
+  });
 
   return app;
 }

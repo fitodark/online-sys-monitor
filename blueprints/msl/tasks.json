@@ -132,7 +132,7 @@
     ],
     "checkpoint": "step-05-login",
     "files": ["src/server/auth/routes.ts", "src/server/audit.ts", "src/server/app.ts", "src/server/index.ts", "tests/server/auth.test.ts"],
-    "status": "pending"
+    "status": "done"
   },
   {
     "id": "E1-T6",
