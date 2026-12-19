@@ -1,0 +1,66 @@
+import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { serveStatic } from "@hono/node-server/serve-static";
+import { Hono } from "hono";
+import type { AppConfig } from "./env.ts";
+
+export type AppDeps = {
+  config: AppConfig;
+};
+
+const STATIC_ROOT = "./dist/public";
+const SPA_INDEX = `${STATIC_ROOT}/index.html`;
+
+const SECURITY_HEADERS: Record<string, string> = {
+  "Content-Security-Policy":
+    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
+    "img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; " +
+    "base-uri 'self'; form-action 'self'",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+  "X-Frame-Options": "DENY",
+};
+
+function readVersion(): string {
+  // src/server never imports outside itself; the version is read from package.json once, at startup.
+  const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as {
+    version: string;
+  };
+  return pkg.version;
+}
+
+function notFoundBody() {
+  return { error: { code: "NOT_FOUND", message: "Not found" } };
+}
+
+export function createApp(deps: AppDeps): Hono {
+  const { config } = deps;
+  const version = readVersion();
+  const app = new Hono();
+
+  app.use("*", async (c, next) => {
+    await next();
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+      c.res.headers.set(name, value);
+    }
+  });
+
+  app.get("/health", (c) => c.json({ status: "ok", version, commit: config.GIT_COMMIT }));
+
+  app.all("/api/*", (c) => c.json(notFoundBody(), 404));
+
+  app.use("*", serveStatic({ root: STATIC_ROOT }));
+
+  // SPA fallback: any other GET returns index.html so client-side routes (e.g. /login) load.
+  app.get("*", async (c) => {
+    try {
+      return c.html(await readFile(SPA_INDEX, "utf8"));
+    } catch {
+      return c.json(notFoundBody(), 404);
+    }
+  });
+
+  app.notFound((c) => c.json(notFoundBody(), 404));
+
+  return app;
+}

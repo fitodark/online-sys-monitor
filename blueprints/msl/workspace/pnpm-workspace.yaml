@@ -1,0 +1,4 @@
+# pnpm 12 aborts install (ERR_PNPM_IGNORED_BUILDS) for any dependency build script not listed here.
+# The key is allowBuilds — never onlyBuiltDependencies. pnpm 12 rejects unknown keys in this file.
+allowBuilds:
+  esbuild: true

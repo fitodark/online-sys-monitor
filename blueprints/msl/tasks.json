@@ -1,0 +1,492 @@
+[
+  {
+    "id": "E1-T1",
+    "title": "Andamiaje ejecutable: servidor Hono con /health y SPA mínima",
+    "epic": "01-nucleo-servidor",
+    "dependencies": [],
+    "priority": "p0",
+    "acceptance": [
+      "WHEN `pnpm build` runs THE SYSTEM SHALL exit 0 and produce `dist/server/index.js` and `dist/public/index.html`",
+      "WHEN `pnpm smoke` starts the built server on a free port THE SYSTEM SHALL answer `GET /health` with 200 and a JSON body whose `status` is `\"ok\"`, whose `version` equals the `version` in `package.json` and whose `commit` is `null` or a string",
+      "WHEN `pnpm smoke` requests `/` and `/login` THE SYSTEM SHALL answer 200 with `text/html` containing `<div id=\"root\">`",
+      "WHEN `pnpm smoke` requests `GET /api/does-not-exist` THE SYSTEM SHALL answer 404 with a JSON body whose `error.code` is `NOT_FOUND` instead of the SPA page",
+      "WHEN `pnpm lint` and `pnpm typecheck` run THE SYSTEM SHALL exit 0 on the tree that includes every file copied from `workspace/`"
+    ],
+    "verify": [
+      "pnpm lint",
+      "pnpm typecheck",
+      "pnpm build",
+      "test -f dist/server/index.js",
+      "test -f dist/public/index.html",
+      "pnpm smoke"
+    ],
+    "checkpoint": "step-01-andamiaje",
+    "files": ["src/server/env.ts", "src/server/app.ts", "src/server/index.ts", "src/web/index.html", "src/web/main.tsx"],
+    "status": "in_progress"
+  },
+  {
+    "id": "E1-T2",
+    "title": "Base de datos local, esquema msl y primera migración",
+    "epic": "01-nucleo-servidor",
+    "dependencies": ["E1-T1"],
+    "priority": "p0",
+    "acceptance": [
+      "WHEN `pnpm db:up` runs THE SYSTEM SHALL exit 0 only after the `db` service healthcheck `pg_isready -h 127.0.0.1` passes, with Postgres published on `127.0.0.1:55432`",
+      "WHEN `pnpm db:migrate` runs against the `msl` database THE SYSTEM SHALL exit 0 and `pnpm db:check` SHALL report `msl.users`, `msl.systems`, `msl.checks`, `msl.incidents`, `msl.audit_events` and `msl.__drizzle_migrations` as present and `drizzle.__drizzle_migrations` and `public.__drizzle_migrations` as absent",
+      "WHEN `pnpm db:migrate` runs a second time THE SYSTEM SHALL exit 0 without applying any migration again",
+      "WHEN the SQL files in `drizzle/` are searched for the literal `CREATE SCHEMA \"msl\";` THE SYSTEM SHALL find no match, because the generated statement reads `CREATE SCHEMA IF NOT EXISTS \"msl\";`",
+      "WHEN `pnpm smoke` runs after this step THE SYSTEM SHALL still pass with `DATABASE_URL` now required by `loadConfig`"
+    ],
+    "verify": [
+      "pnpm db:up",
+      "pnpm db:migrate",
+      "pnpm db:migrate",
+      "pnpm db:check",
+      "status=0; grep -l 'CREATE SCHEMA \"msl\";' drizzle/*.sql || status=$?; test \"$status\" -eq 1",
+      "pnpm lint",
+      "pnpm typecheck",
+      "pnpm build",
+      "node dist/server/migrate.js",
+      "pnpm smoke"
+    ],
+    "checkpoint": "step-02-base-datos",
+    "files": ["src/server/db/schema.ts", "src/server/db/client.ts", "src/server/migrate.ts", "src/server/env.ts", "drizzle/**"],
+    "status": "pending"
+  },
+  {
+    "id": "E1-T3",
+    "title": "Seguridad (scrypt, AES-256-GCM) y usuarios con CLI",
+    "epic": "01-nucleo-servidor",
+    "dependencies": ["E1-T2"],
+    "priority": "p0",
+    "acceptance": [
+      "WHEN `hashPassword` hashes a password THE SYSTEM SHALL return a string of the form `scrypt$N$r$p$salt$hash`, and `verifyPassword` SHALL return true for that password and false for any other",
+      "WHEN `encryptSecret` encrypts a value with a 32-byte key THE SYSTEM SHALL return `v1:<iv_b64>:<tag_b64>:<ct_b64>`, `decryptSecret` SHALL return the original value, and decrypting an altered ciphertext SHALL throw",
+      "WHEN `runUserCreate` receives `--username Ana.Ops --role admin` with a password of 12 or more characters THE SYSTEM SHALL insert one `msl.users` row with username `ana.ops`, role `admin` and `token_version` 0, and return exit code 0",
+      "WHEN `runUserCreate` receives an existing username THE SYSTEM SHALL return exit code 2 and insert nothing, and WHEN the password is missing or shorter than 12 characters it SHALL return exit code 1",
+      "WHEN `runUserDisable` disables an active user THE SYSTEM SHALL set `is_active` to false, increment `token_version` by 1 and return 0, and for an unknown username it SHALL return exit code 3",
+      "WHEN `pnpm user:create --help` and `pnpm user:disable --help` run THE SYSTEM SHALL exit 0 and print usage without connecting to the database"
+    ],
+    "verify": [
+      "pnpm db:up",
+      "pnpm test tests/server/security-users.test.ts",
+      "pnpm user:create --help",
+      "pnpm user:disable --help",
+      "status=0; grep -rnE '\\.(skip|only)\\(' tests || status=$?; test \"$status\" -eq 1",
+      "pnpm lint",
+      "pnpm typecheck"
+    ],
+    "checkpoint": "step-03-seguridad-usuarios",
+    "files": ["src/server/security.ts", "src/server/users/users.ts", "src/server/cli/user-create.ts", "src/server/cli/user-disable.ts", "tests/server/security-users.test.ts"],
+    "status": "pending"
+  },
+  {
+    "id": "E1-T4",
+    "title": "Sesión JWT, autorización y guardia CSRF",
+    "epic": "01-nucleo-servidor",
+    "dependencies": ["E1-T3"],
+    "priority": "p0",
+    "acceptance": [
+      "WHEN `createSessionToken` signs a user and `verifySessionToken` reads it with the same `JWT_SECRET` THE SYSTEM SHALL return the claims `sub`, `role` and `tv`, and SHALL reject a token signed with another secret or past its `exp`",
+      "WHEN a request without a valid `msl_session` cookie reaches a route guarded by `requireSession` THE SYSTEM SHALL answer 401 with `error.code` `UNAUTHENTICATED`",
+      "WHEN the token's `tv` differs from the user's `token_version`, or the user's `is_active` is false, THE SYSTEM SHALL answer 401 with `error.code` `UNAUTHENTICATED`",
+      "WHEN `authorize` is evaluated THE SYSTEM SHALL allow `viewer` only `system.read` and allow `admin` every action, and a route guarded by `requireAction` SHALL answer 403 with `error.code` `FORBIDDEN` for a denied action",
+      "WHEN a `POST` reaches the CSRF guard without `Content-Type: application/json` THE SYSTEM SHALL answer 415 with `error.code` `UNSUPPORTED_MEDIA_TYPE`, and WHEN its `Origin` host differs from the request host it SHALL answer 403 with `error.code` `CSRF_REJECTED`"
+    ],
+    "verify": [
+      "pnpm db:up",
+      "pnpm test tests/server/session.test.ts",
+      "status=0; grep -rnE '\\.(skip|only)\\(' tests || status=$?; test \"$status\" -eq 1",
+      "pnpm lint",
+      "pnpm typecheck",
+      "pnpm build",
+      "node dist/server/cli/user-create.js --help",
+      "pnpm smoke"
+    ],
+    "checkpoint": "step-04-sesion",
+    "files": ["src/server/auth/session.ts", "src/server/auth/middleware.ts", "src/server/env.ts", "tests/server/session.test.ts"],
+    "status": "pending"
+  },
+  {
+    "id": "E1-T5",
+    "title": "Login, logout y me con auditoría",
+    "epic": "01-nucleo-servidor",
+    "dependencies": ["E1-T4"],
+    "priority": "p0",
+    "acceptance": [
+      "WHEN `POST /api/auth/login` receives valid credentials of an active user THE SYSTEM SHALL answer 200 with `{ user: { id, username, role } }`, set an `msl_session` cookie with `HttpOnly`, `SameSite=Strict` and `Path=/`, update `last_login_at` and write one `auth.login` row to `msl.audit_events`",
+      "WHEN the password is wrong or the user is disabled THE SYSTEM SHALL answer 401 with `error.code` `INVALID_CREDENTIALS`, set no cookie and write one `auth.login_failed` audit row whose `metadata` contains no password",
+      "WHEN one client IP sends an 11th login attempt within 60 seconds THE SYSTEM SHALL answer 429 with `error.code` `RATE_LIMITED`",
+      "WHEN `GET /api/auth/me` is called with the cookie from a successful login THE SYSTEM SHALL answer 200 with the same user, and `POST /api/auth/logout` SHALL answer 204 and expire the cookie with `Max-Age=0`",
+      "WHEN `COOKIE_SECURE` is `true` THE SYSTEM SHALL add the `Secure` attribute to the session cookie"
+    ],
+    "verify": [
+      "pnpm db:up",
+      "pnpm test tests/server/auth.test.ts",
+      "pnpm test",
+      "status=0; grep -rnE '\\.(skip|only)\\(' tests || status=$?; test \"$status\" -eq 1",
+      "pnpm lint",
+      "pnpm typecheck",
+      "pnpm build",
+      "pnpm smoke"
+    ],
+    "checkpoint": "step-05-login",
+    "files": ["src/server/auth/routes.ts", "src/server/audit.ts", "src/server/app.ts", "src/server/index.ts", "tests/server/auth.test.ts"],
+    "status": "pending"
+  },
+  {
+    "id": "E1-T6",
+    "title": "API de sistemas (CRUD, pausa, borrado lógico, encabezado cifrado)",
+    "epic": "01-nucleo-servidor",
+    "dependencies": ["E1-T5"],
+    "priority": "p0",
+    "acceptance": [
+      "WHEN an admin sends `POST /api/systems` with a valid body THE SYSTEM SHALL answer 201 with a system summary whose `status` is `UNKNOWN` and whose `hasAuthHeader` is true only if `authHeaderValue` was sent, and SHALL write one `system.create` audit row",
+      "WHEN a body has an invalid URL, an `intervalSeconds` outside 10–3600 or a `timeoutMs` outside 500–30000 THE SYSTEM SHALL answer 400 with `error.code` `VALIDATION_FAILED`, and a name already used by a non-deleted system SHALL answer 409 with `error.code` `CONFLICT`",
+      "WHEN system summaries are returned by `GET /api/systems` or `GET /api/systems/:id`, or audit metadata is written, THE SYSTEM SHALL NOT include the plaintext auth header value, and `msl.systems.auth_header_value_enc` SHALL start with `v1:`",
+      "WHEN `PATCH /api/systems/:id` omits `authHeaderValue` THE SYSTEM SHALL keep the stored value, WHEN it sends `null` it SHALL remove it, and WHEN it sends a string it SHALL replace it",
+      "WHEN a viewer calls `POST /api/systems`, `PATCH`, `DELETE`, `/pause` or `/resume` THE SYSTEM SHALL answer 403 with `error.code` `FORBIDDEN`, and an unknown or soft-deleted id SHALL answer 404 with `error.code` `NOT_FOUND`",
+      "WHEN an admin pauses, resumes and deletes a system THE SYSTEM SHALL report `status` `PAUSED`, then `UNKNOWN` with `consecutiveFailures` 0, then set `deleted_at` while keeping the row, writing `system.pause`, `system.resume` and `system.delete` audit rows"
+    ],
+    "verify": [
+      "pnpm db:up",
+      "pnpm test tests/server/systems.test.ts",
+      "pnpm test",
+      "status=0; grep -rnE '\\.(skip|only)\\(' tests || status=$?; test \"$status\" -eq 1",
+      "pnpm lint",
+      "pnpm typecheck",
+      "pnpm build",
+      "pnpm smoke"
+    ],
+    "checkpoint": "step-06-api-sistemas",
+    "files": ["src/server/systems/repo.ts", "src/server/systems/routes.ts", "src/server/app.ts", "src/server/env.ts", "tests/server/systems.test.ts"],
+    "status": "pending"
+  },
+  {
+    "id": "E2-T1",
+    "title": "Sondeo HTTP con undici y clasificación de resultados",
+    "epic": "02-motor-monitoreo",
+    "dependencies": ["E1-T2"],
+    "priority": "p0",
+    "acceptance": [
+      "WHEN a target answers 200 with `{\"status\":\"ok\",\"version\":\"1.0.0\",\"commit\":null}` THE SYSTEM SHALL return `ok` true, `errorCode` null, `version` `1.0.0` and `commit` null",
+      "WHEN a target answers 200 with `{\"status\":\"degraded\"}`, 500, 302 or a non-JSON body THE SYSTEM SHALL return `errorCode` `STATUS_NOT_OK` with `bodyStatus` `degraded`, `HTTP_500`, `HTTP_302` and `INVALID_JSON` respectively, without following the redirect",
+      "WHEN a target does not answer within `timeoutMs` THE SYSTEM SHALL return `errorCode` `TIMEOUT`, and WHEN nothing listens on the port it SHALL return `errorCode` `ECONNREFUSED`",
+      "WHEN a system has an auth header configured THE SYSTEM SHALL send that header name and value on both the health and the ready request",
+      "WHEN a self-signed HTTPS target is probed THE SYSTEM SHALL return an `errorCode` containing `SELF_SIGNED` if `allowSelfSigned` is false and `ok` true if it is true, and `dispatcherOptions(true).connect.rejectUnauthorized` SHALL be `false` while `dispatcherOptions(false)` SHALL NOT set it to `false`",
+      "WHEN `rawStatus` combines the endpoint results THE SYSTEM SHALL return `DOWN` for a failed health check, `DEGRADED` for a passing health with a failing ready, and `UP` when both pass or when there is no `readyUrl`"
+    ],
+    "verify": [
+      "pnpm db:up",
+      "pnpm test tests/server/probe.test.ts",
+      "pnpm test",
+      "status=0; grep -rnE '\\.(skip|only)\\(' tests || status=$?; test \"$status\" -eq 1",
+      "pnpm lint",
+      "pnpm typecheck",
+      "pnpm build"
+    ],
+    "checkpoint": "step-07-sondeo",
+    "files": ["src/server/probe.ts", "tests/server/probe.test.ts", "tests/fixtures/tls/key.pem", "tests/fixtures/tls/cert.pem"],
+    "status": "pending"
+  },
+  {
+    "id": "E2-T2",
+    "title": "Máquina de estados, incidentes y escritura transaccional",
+    "epic": "02-motor-monitoreo",
+    "dependencies": ["E1-T6", "E2-T1"],
+    "priority": "p0",
+    "acceptance": [
+      "WHEN `nextState` receives raw `UP` THE SYSTEM SHALL return status `UP` and `consecutiveFailures` 0 from any prior status",
+      "WHEN `nextState` receives consecutive non-UP results with a threshold of 3 THE SYSTEM SHALL keep the prior status on the first and second failure and switch to the latest raw result on the third",
+      "WHEN a system already `DEGRADED` receives a raw `DOWN` THE SYSTEM SHALL switch to `DOWN` on that check, closing the `DEGRADED` incident and opening a `DOWN` incident",
+      "WHEN `recordCheck` processes a result THE SYSTEM SHALL, in one transaction, insert one `msl.checks` row, update `current_status`, `consecutive_failures`, `last_checked_at`, `last_version`, `last_commit` and `last_error_code`, and open or close incidents",
+      "WHEN a system returns to `UP` THE SYSTEM SHALL set `ended_at` on its open incident, and no system SHALL ever have more than one incident with `ended_at` null",
+      "WHEN the system was paused or soft-deleted before `recordCheck` runs THE SYSTEM SHALL write no `msl.checks` row and return `null`"
+    ],
+    "verify": [
+      "pnpm db:up",
+      "pnpm test tests/server/monitor-state.test.ts",
+      "pnpm test",
+      "status=0; grep -rnE '\\.(skip|only)\\(' tests || status=$?; test \"$status\" -eq 1",
+      "pnpm lint",
+      "pnpm typecheck",
+      "pnpm build",
+      "pnpm smoke"
+    ],
+    "checkpoint": "step-08-estados",
+    "files": ["src/server/monitor/state.ts", "src/server/monitor/record.ts", "src/server/env.ts", "tests/server/monitor-state.test.ts"],
+    "status": "pending"
+  },
+  {
+    "id": "E2-T3",
+    "title": "Planificador, check-now y /ready del MSL",
+    "epic": "02-motor-monitoreo",
+    "dependencies": ["E2-T2"],
+    "priority": "p0",
+    "acceptance": [
+      "WHEN `tick` runs at an injected time THE SYSTEM SHALL probe exactly the non-paused, non-deleted systems whose `last_checked_at` is null or at least `interval_seconds` old",
+      "WHEN five systems are due with a concurrency limit of 2 THE SYSTEM SHALL never have more than 2 probes in flight, and a system whose probe is still running SHALL NOT be probed again by the next tick",
+      "WHEN an admin calls `POST /api/systems/:id/check-now` THE SYSTEM SHALL answer 202 and one new `msl.checks` row SHALL exist once the probe settles, a paused system SHALL answer 409 with `error.code` `CONFLICT`, and a viewer SHALL get 403",
+      "WHEN `GET /ready` runs with a reachable database and a scheduler heartbeat younger than 90 seconds THE SYSTEM SHALL answer 200 with `status` `\"ok\"`, `version` and `commit`, and with no heartbeat or one 91 seconds old it SHALL answer 503 with `status` `\"error\"`",
+      "WHEN `pnpm smoke` runs THE SYSTEM SHALL still answer `/health` with 200 while the scheduler is running"
+    ],
+    "verify": [
+      "pnpm db:up",
+      "pnpm test tests/server/scheduler.test.ts",
+      "pnpm test",
+      "status=0; grep -rnE '\\.(skip|only)\\(' tests || status=$?; test \"$status\" -eq 1",
+      "pnpm lint",
+      "pnpm typecheck",
+      "pnpm build",
+      "pnpm smoke"
+    ],
+    "checkpoint": "step-09-planificador",
+    "files": ["src/server/monitor/scheduler.ts", "src/server/index.ts", "src/server/app.ts", "src/server/systems/routes.ts", "tests/server/scheduler.test.ts"],
+    "status": "pending"
+  },
+  {
+    "id": "E2-T4",
+    "title": "SSE en vivo y reportes (summary, timeline, checks, incidents)",
+    "epic": "02-motor-monitoreo",
+    "dependencies": ["E2-T3"],
+    "priority": "p0",
+    "acceptance": [
+      "WHEN `GET /api/events` is requested without a session THE SYSTEM SHALL answer 401, and with a session it SHALL answer 200 with `Content-Type` `text/event-stream`",
+      "WHEN a check is recorded while a client is connected to `/api/events` THE SYSTEM SHALL deliver an `event: system.updated` message whose data is that system's summary JSON",
+      "WHEN `GET /api/summary` runs over 3 `UP` and 1 `DOWN` checks from the last 24 hours THE SYSTEM SHALL return per-status counts of the current systems and `availability24h` 75",
+      "WHEN `GET /api/timeline` runs THE SYSTEM SHALL return, for every non-deleted system, 48 half-hour buckets ordered oldest first, each holding the worst raw status in that bucket or `NONE`",
+      "WHEN `GET /api/systems/:id/checks` receives `hours=0` or `hours=169` THE SYSTEM SHALL answer 400 with `error.code` `VALIDATION_FAILED`, with `hours=1` it SHALL return only the last hour's checks newest first, and for an unknown id it SHALL answer 404",
+      "WHEN `GET /api/systems/:id/incidents` runs THE SYSTEM SHALL return that system's incidents newest first"
+    ],
+    "verify": [
+      "pnpm db:up",
+      "pnpm test tests/server/live.test.ts",
+      "pnpm test",
+      "status=0; grep -rnE '\\.(skip|only)\\(' tests || status=$?; test \"$status\" -eq 1",
+      "pnpm lint",
+      "pnpm typecheck",
+      "pnpm build",
+      "pnpm smoke"
+    ],
+    "checkpoint": "step-10-sse-reportes",
+    "files": ["src/server/events.ts", "src/server/reports.ts", "src/server/app.ts", "src/server/index.ts", "tests/server/live.test.ts"],
+    "status": "pending"
+  },
+  {
+    "id": "E2-T5",
+    "title": "Retención de datos y logging estructurado",
+    "epic": "02-motor-monitoreo",
+    "dependencies": ["E2-T4"],
+    "priority": "p1",
+    "acceptance": [
+      "WHEN `runRetention` runs with `checkDays` 7 THE SYSTEM SHALL delete checks older than 7 days and keep newer ones",
+      "WHEN `runRetention` runs with `incidentDays` 90 THE SYSTEM SHALL delete closed incidents whose `ended_at` is older than 90 days and keep open incidents of any age",
+      "WHEN more old rows exist than `batchSize` THE SYSTEM SHALL keep deleting in batches until none remain and return the total number deleted",
+      "WHEN the logger receives fields named `authorization`, `password`, `token`, `cookie` or `authHeaderValue` THE SYSTEM SHALL write one JSON line per entry with those values replaced by `[REDACTED]`",
+      "WHEN `pnpm smoke` runs THE SYSTEM SHALL still pass with the retention job and the logger wired into `src/server/index.ts`"
+    ],
+    "verify": [
+      "pnpm db:up",
+      "pnpm test tests/server/retention.test.ts",
+      "pnpm test",
+      "status=0; grep -rnE '\\.(skip|only)\\(' tests || status=$?; test \"$status\" -eq 1",
+      "pnpm lint",
+      "pnpm typecheck",
+      "pnpm build",
+      "pnpm smoke"
+    ],
+    "checkpoint": "step-11-retencion",
+    "files": ["src/server/retention.ts", "src/server/logger.ts", "src/server/env.ts", "src/server/index.ts", "tests/server/retention.test.ts"],
+    "status": "pending"
+  },
+  {
+    "id": "E3-T1",
+    "title": "Tokens de diseño y tema claro/oscuro sin parpadeo",
+    "epic": "03-interfaz-despliegue",
+    "dependencies": ["E1-T1"],
+    "priority": "p0",
+    "acceptance": [
+      "WHEN `src/web/index.html` is read THE SYSTEM SHALL contain the inline `<script data-msl-theme>` inside `<head>`, before the module entry script, so the `dark` class is set before first paint",
+      "WHEN `src/web/styles/globals.css` is read THE SYSTEM SHALL define every token of the design-token table in both the `:root` and the `.dark` block",
+      "WHEN `resolveTheme` receives `light`, `dark` or `system` with either OS preference THE SYSTEM SHALL return `dark` only for `dark`, or for `system` when the OS prefers dark",
+      "WHEN the hex-literal grep runs over the `.ts`, `.tsx` and `.html` files in `src/web` THE SYSTEM SHALL find no match",
+      "WHEN `pnpm build` runs THE SYSTEM SHALL exit 0 and `dist/public/index.html` SHALL contain `data-msl-theme`"
+    ],
+    "verify": [
+      "pnpm db:up",
+      "pnpm test tests/web/theme.test.ts",
+      "status=0; grep -rnE '#[0-9A-Fa-f]{3}([0-9A-Fa-f]{3})?\\b' src/web --include='*.ts' --include='*.tsx' --include='*.html' || status=$?; test \"$status\" -eq 1",
+      "pnpm lint",
+      "pnpm typecheck",
+      "pnpm build",
+      "grep -q 'data-msl-theme' dist/public/index.html",
+      "pnpm smoke"
+    ],
+    "checkpoint": "step-12-tema",
+    "files": ["src/web/styles/globals.css", "src/web/index.html", "src/web/main.tsx", "src/web/lib/theme.ts", "tests/web/theme.test.ts"],
+    "status": "pending"
+  },
+  {
+    "id": "E3-T2",
+    "title": "Primitivas UI, tipos compartidos y cliente API",
+    "epic": "03-interfaz-despliegue",
+    "dependencies": ["E3-T1"],
+    "priority": "p0",
+    "acceptance": [
+      "WHEN `apiFetch` sends a `POST`, `PATCH` or `DELETE` without a body THE SYSTEM SHALL send `Content-Type: application/json`, the body `{}` and `credentials: \"same-origin\"`",
+      "WHEN the server answers with an error envelope THE SYSTEM SHALL reject with an `ApiError` carrying the HTTP status and `error.code`, and a 401 SHALL also call the registered unauthorized handler once",
+      "WHEN the server answers 204 THE SYSTEM SHALL resolve `apiFetch` with `undefined`",
+      "WHEN `STATUS_META` is read THE SYSTEM SHALL label `UP` \"En línea\", `DEGRADED` \"Degradado\", `DOWN` \"Caído\", `PAUSED` \"En pausa\" and `UNKNOWN` \"Verificando\"",
+      "WHEN the hex-literal grep runs over the `.ts`, `.tsx` and `.html` files in `src/web` THE SYSTEM SHALL find no match"
+    ],
+    "verify": [
+      "pnpm db:up",
+      "pnpm test tests/web/api.test.ts",
+      "status=0; grep -rnE '#[0-9A-Fa-f]{3}([0-9A-Fa-f]{3})?\\b' src/web --include='*.ts' --include='*.tsx' --include='*.html' || status=$?; test \"$status\" -eq 1",
+      "status=0; grep -rnE '\\.(skip|only)\\(' tests || status=$?; test \"$status\" -eq 1",
+      "pnpm lint",
+      "pnpm typecheck",
+      "pnpm build"
+    ],
+    "checkpoint": "step-13-primitivas",
+    "files": ["src/web/components/ui.tsx", "src/web/components/status-pill.tsx", "src/web/lib/types.ts", "src/web/lib/api.ts", "tests/web/api.test.ts"],
+    "status": "pending"
+  },
+  {
+    "id": "E3-T3",
+    "title": "Router code-based, login y shell autenticado",
+    "epic": "03-interfaz-despliegue",
+    "dependencies": ["E3-T2", "E1-T5"],
+    "priority": "p0",
+    "acceptance": [
+      "WHEN `pnpm build` runs THE SYSTEM SHALL exit 0 with the code-based TanStack Router setup and no `@tanstack/router-plugin` referenced in `package.json`, `vite.config.ts` or `src/web`",
+      "WHEN `src/web/router.tsx` is read THE SYSTEM SHALL contain a `beforeLoad` guard on the authenticated layout route that redirects to `/login`",
+      "WHEN `pnpm smoke` requests `/login` from the built server THE SYSTEM SHALL answer 200 with the SPA entry containing `<div id=\"root\">`",
+      "WHEN `pnpm lint` and `pnpm typecheck` run THE SYSTEM SHALL exit 0 with the router, login page, minimal dashboard and app shell in place"
+    ],
+    "verify": [
+      "status=0; grep -rn 'router-plugin' package.json vite.config.ts src/web || status=$?; test \"$status\" -eq 1",
+      "grep -q 'beforeLoad' src/web/router.tsx",
+      "status=0; grep -rnE '#[0-9A-Fa-f]{3}([0-9A-Fa-f]{3})?\\b' src/web --include='*.ts' --include='*.tsx' --include='*.html' || status=$?; test \"$status\" -eq 1",
+      "pnpm lint",
+      "pnpm typecheck",
+      "pnpm build",
+      "pnpm smoke"
+    ],
+    "checkpoint": "step-14-router-login",
+    "files": ["src/web/router.tsx", "src/web/pages/login.tsx", "src/web/pages/dashboard.tsx", "src/web/components/app-shell.tsx", "src/web/main.tsx"],
+    "status": "pending"
+  },
+  {
+    "id": "E3-T4",
+    "title": "Panel visual en vivo (KPIs, tarjetas, sparkline, barra 24 h, SSE)",
+    "epic": "03-interfaz-despliegue",
+    "dependencies": ["E3-T3", "E2-T4"],
+    "priority": "p0",
+    "acceptance": [
+      "WHEN `sortSystems` orders systems THE SYSTEM SHALL place `DOWN` first, then `DEGRADED`, `UNKNOWN`, `UP` and `PAUSED`, and order systems with the same status by name",
+      "WHEN `filterSystems` receives an environment or status filter THE SYSTEM SHALL return only matching systems, and the value `all` SHALL not filter",
+      "WHEN `applySystemUpdate` receives a summary whose id exists THE SYSTEM SHALL replace that item without duplicating it, and for a new id it SHALL append it, while `removeSystem` SHALL drop the item with the given id",
+      "WHEN `isStale` evaluates a non-paused system whose `lastCheckedAt` is more than 90 seconds old or null THE SYSTEM SHALL return true, and false for a check 30 seconds old",
+      "WHEN `sparklinePath` receives fewer than 2 points THE SYSTEM SHALL return an empty string, and for 2 or more points a path starting with `M`",
+      "WHEN `pnpm build` runs THE SYSTEM SHALL exit 0 and the hex-literal grep over `src/web` SHALL find no match"
+    ],
+    "verify": [
+      "pnpm db:up",
+      "pnpm test tests/web/dashboard.test.ts",
+      "pnpm test",
+      "status=0; grep -rnE '#[0-9A-Fa-f]{3}([0-9A-Fa-f]{3})?\\b' src/web --include='*.ts' --include='*.tsx' --include='*.html' || status=$?; test \"$status\" -eq 1",
+      "status=0; grep -rnE '\\.(skip|only)\\(' tests || status=$?; test \"$status\" -eq 1",
+      "pnpm lint",
+      "pnpm typecheck",
+      "pnpm build",
+      "pnpm smoke"
+    ],
+    "checkpoint": "step-15-panel",
+    "files": ["src/web/pages/dashboard.tsx", "src/web/components/system-card.tsx", "src/web/lib/sse.ts", "src/web/lib/dashboard.ts", "tests/web/dashboard.test.ts"],
+    "status": "pending"
+  },
+  {
+    "id": "E3-T5",
+    "title": "Detalle de sistema y administración (alta, edición, pausa, borrado)",
+    "epic": "03-interfaz-despliegue",
+    "dependencies": ["E3-T4", "E2-T5"],
+    "priority": "p0",
+    "acceptance": [
+      "WHEN an admin logs in at `/login` and creates a system from `/admin/systems` THE SYSTEM SHALL show a card for it on `/` with the label \"Verificando\"",
+      "WHEN the admin edits that system's name THE SYSTEM SHALL show the new name in the admin table and on the dashboard",
+      "WHEN the admin pauses the system THE SYSTEM SHALL show \"En pausa\" on its card, and WHEN the admin resumes it the card SHALL no longer show \"En pausa\"",
+      "WHEN the admin opens the system's detail page THE SYSTEM SHALL show its name, its health URL and the incidents section",
+      "WHEN the admin deletes the system and confirms THE SYSTEM SHALL remove its row from the admin table and its card from the dashboard"
+    ],
+    "verify": [
+      "pnpm db:up",
+      "pnpm lint",
+      "pnpm typecheck",
+      "pnpm build",
+      "pnpm test:e2e e2e/admin.spec.ts",
+      "status=0; grep -rnE '#[0-9A-Fa-f]{3}([0-9A-Fa-f]{3})?\\b' src/web --include='*.ts' --include='*.tsx' --include='*.html' || status=$?; test \"$status\" -eq 1",
+      "pnpm test"
+    ],
+    "checkpoint": "step-16-detalle-admin",
+    "files": ["src/web/pages/system-detail.tsx", "src/web/pages/admin-systems.tsx", "src/web/components/system-form.tsx", "src/web/router.tsx", "e2e/admin.spec.ts"],
+    "status": "pending"
+  },
+  {
+    "id": "E3-T6",
+    "title": "E2E del ciclo de monitoreo y contraste en ambos temas",
+    "epic": "03-interfaz-despliegue",
+    "dependencies": ["E3-T5"],
+    "priority": "p0",
+    "acceptance": [
+      "WHEN the fake target serves `up` THE SYSTEM SHALL set that system's dashboard card `data-status` to `UP` within 60 seconds, showing version `9.9.9` and commit `e2e0001`",
+      "WHEN the fake target switches to `ready-down` THE SYSTEM SHALL change the card `data-status` to `DEGRADED` within 60 seconds without a page reload",
+      "WHEN the fake target switches to `down` THE SYSTEM SHALL change the card `data-status` to `DOWN` within 60 seconds, and back to `UP` within 60 seconds after it switches to `up`",
+      "WHEN axe runs the `color-contrast`, `button-name`, `label` and `link-name` rules on `/` and on a system detail page in the light and the dark theme THE SYSTEM SHALL report zero violations",
+      "WHEN the full Playwright suite runs THE SYSTEM SHALL exit 0 with `e2e/admin.spec.ts`, `e2e/monitor.spec.ts` and `e2e/a11y.spec.ts` passing"
+    ],
+    "verify": [
+      "pnpm db:up",
+      "pnpm build",
+      "pnpm test:e2e e2e/monitor.spec.ts",
+      "pnpm test:e2e e2e/a11y.spec.ts",
+      "pnpm test:e2e",
+      "status=0; grep -rnE '\\.(skip|only)\\(' tests e2e || status=$?; test \"$status\" -eq 1",
+      "pnpm lint",
+      "pnpm typecheck"
+    ],
+    "checkpoint": "step-17-e2e",
+    "files": ["e2e/monitor.spec.ts", "e2e/a11y.spec.ts"],
+    "status": "pending"
+  },
+  {
+    "id": "E3-T7",
+    "title": "Docker, Compose de producción, Nginx y documentación de despliegue",
+    "epic": "03-interfaz-despliegue",
+    "dependencies": ["E3-T6"],
+    "priority": "p1",
+    "acceptance": [
+      "WHEN `docker build -t msl:local .` runs THE SYSTEM SHALL exit 0 and the image SHALL run as user `node`",
+      "WHEN the image runs with `-p 127.0.0.1:3300:3000` and the local `.env` THE SYSTEM SHALL pass `pnpm smoke --url http://127.0.0.1:3300`",
+      "WHEN `docker compose -f docker-compose.prod.yml config --quiet` runs THE SYSTEM SHALL exit 0",
+      "WHEN `deploy/nginx/msl.conf` is read THE SYSTEM SHALL contain `proxy_buffering off` for `/api/events`, and `docs/db/provision.sql` SHALL contain `CREATE SCHEMA IF NOT EXISTS msl`",
+      "WHEN `docs/deploy.md` is read THE SYSTEM SHALL contain the explicit migration command `node dist/server/migrate.js`"
+    ],
+    "verify": [
+      "docker build -t msl:local .",
+      "test \"$(docker image inspect --format '{{.Config.User}}' msl:local)\" = node",
+      "status=0; docker rm -f msl-smoke >/dev/null 2>&1 || status=$?; test \"$status\" -le 1",
+      "docker run -d --name msl-smoke -p 127.0.0.1:3300:3000 --env-file .env msl:local",
+      "pnpm smoke --url http://127.0.0.1:3300",
+      "docker rm -f msl-smoke",
+      "docker compose -f docker-compose.prod.yml config --quiet",
+      "grep -q 'proxy_buffering off' deploy/nginx/msl.conf",
+      "grep -q 'CREATE SCHEMA IF NOT EXISTS msl' docs/db/provision.sql",
+      "grep -q 'node dist/server/migrate.js' docs/deploy.md",
+      "pnpm lint"
+    ],
+    "checkpoint": "step-18-despliegue",
+    "files": ["Dockerfile", "docker-compose.prod.yml", "deploy/nginx/msl.conf", "docs/db/provision.sql", "docs/deploy.md"],
+    "status": "pending"
+  }
+]

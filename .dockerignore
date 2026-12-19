@@ -1,0 +1,15 @@
+.git
+.claude
+node_modules
+dist
+.env
+.env.*
+blueprints
+tests
+e2e
+scripts
+docs
+deploy
+test-results
+playwright-report
+*.md
