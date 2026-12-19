@@ -1,10 +1,7 @@
 ---
-
 description: SPA React, tokens de diseño y accesibilidad
 paths:
-
-- "src/web/**"
-
+  - "src/web/**"
 ---
 
 # Interfaz web

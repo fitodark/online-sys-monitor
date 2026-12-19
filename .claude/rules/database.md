@@ -1,13 +1,10 @@
 ---
-
 description: Esquema Drizzle, migraciones y acceso a Postgres
 paths:
-
-- "src/server/db/**"
-- "src/server/migrate.ts"
-- "drizzle/**"
-- "drizzle.config.ts"
-
+  - "src/server/db/**"
+  - "src/server/migrate.ts"
+  - "drizzle/**"
+  - "drizzle.config.ts"
 ---
 
 # Base de datos

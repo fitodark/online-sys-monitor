@@ -1,10 +1,7 @@
 ---
-
 description: Convenciones del servidor Hono (API, SSE, sondeo, planificador)
 paths:
-
-- "src/server/**"
-
+  - "src/server/**"
 ---
 
 # Servidor

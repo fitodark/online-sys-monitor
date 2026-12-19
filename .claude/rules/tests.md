@@ -1,11 +1,8 @@
 ---
-
 description: Pruebas Vitest y Playwright
 paths:
-
-- "tests/**"
-- "e2e/**"
-
+  - "tests/**"
+  - "e2e/**"
 ---
 
 # Pruebas
