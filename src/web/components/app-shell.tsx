@@ -84,10 +84,13 @@ export function AppShell() {
               Panel
             </Link>
             {me?.role === "admin" ? (
-              // The admin page arrives in step 16; until then the entry is shown but inert.
-              <span aria-disabled="true" className={cn(navLink, "cursor-not-allowed opacity-60")}>
+              <Link
+                to="/admin/systems"
+                className={navLink}
+                activeProps={{ className: "bg-surface-2 text-foreground", "aria-current": "page" }}
+              >
                 Sistemas
-              </span>
+              </Link>
             ) : null}
           </nav>
           <div className="ml-auto flex items-center gap-3">

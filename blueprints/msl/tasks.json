@@ -430,7 +430,7 @@
     ],
     "checkpoint": "step-16-detalle-admin",
     "files": ["src/web/pages/system-detail.tsx", "src/web/pages/admin-systems.tsx", "src/web/components/system-form.tsx", "src/web/router.tsx", "e2e/admin.spec.ts"],
-    "status": "pending"
+    "status": "done"
   },
   {
     "id": "E3-T6",

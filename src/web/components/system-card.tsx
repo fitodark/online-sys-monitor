@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { BUCKET_LABEL, bucketStart, formatAge, isStale, sparklinePath } from "../lib/dashboard.ts";
 import type { BucketStatus, SystemSummary, TimelineItem } from "../lib/types.ts";
 import { StatusPill } from "./status-pill.tsx";
@@ -108,13 +109,13 @@ export function SystemCard({
         <header className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <h2 className="truncate text-base font-semibold">
-              {/* The detail route arrives in step 16; a plain link lands there through the SPA fallback. */}
-              <a
-                href={`/systems/${encodeURIComponent(system.id)}`}
+              <Link
+                to="/systems/$systemId"
+                params={{ systemId: system.id }}
                 className={cn("rounded-sm hover:underline", focusRing)}
               >
                 {system.name}
-              </a>
+              </Link>
             </h2>
             <div className="flex flex-wrap items-center gap-1.5">
               <Badge>{system.environment}</Badge>
