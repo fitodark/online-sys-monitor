@@ -1,0 +1,16 @@
+# Production: a single instance behind the organisation's Nginx (deploy/nginx/msl.conf).
+# Never add replicas or deploy.mode: the scheduler and the SSE bus live in memory (CLAUDE.md).
+name: msl-prod
+services:
+  msl:
+    image: msl:${MSL_IMAGE_TAG:-local}
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "3000"
+    # Loopback only: the server is shared and only Nginx reaches the container.
+    ports:
+      - "127.0.0.1:${MSL_HOST_PORT:-3000}:3000"

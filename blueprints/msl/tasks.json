@@ -487,6 +487,6 @@
     ],
     "checkpoint": "step-18-despliegue",
     "files": ["Dockerfile", "docker-compose.prod.yml", "deploy/nginx/msl.conf", "docs/db/provision.sql", "docs/deploy.md"],
-    "status": "pending"
+    "status": "done"
   }
 ]
