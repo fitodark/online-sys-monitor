@@ -51,6 +51,9 @@ const configSchema = z.object({
   PROBE_TICK_MS: z.coerce.number().int().min(200).max(10_000).default(1000),
   PROBE_CONCURRENCY: z.coerce.number().int().min(1).max(100).default(10),
   FAILURE_THRESHOLD: z.coerce.number().int().min(1).max(10).default(3),
+  CHECK_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(7),
+  INCIDENT_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(90),
+  LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
 });
 
 export type AppConfig = z.infer<typeof configSchema>;

@@ -297,7 +297,7 @@
     ],
     "checkpoint": "step-11-retencion",
     "files": ["src/server/retention.ts", "src/server/logger.ts", "src/server/env.ts", "src/server/index.ts", "tests/server/retention.test.ts"],
-    "status": "pending"
+    "status": "done"
   },
   {
     "id": "E3-T1",
