@@ -404,7 +404,7 @@
     ],
     "checkpoint": "step-15-panel",
     "files": ["src/web/pages/dashboard.tsx", "src/web/components/system-card.tsx", "src/web/lib/sse.ts", "src/web/lib/dashboard.ts", "tests/web/dashboard.test.ts"],
-    "status": "pending"
+    "status": "done"
   },
   {
     "id": "E3-T5",
