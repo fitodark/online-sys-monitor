@@ -350,7 +350,7 @@
     ],
     "checkpoint": "step-13-primitivas",
     "files": ["src/web/components/ui.tsx", "src/web/components/status-pill.tsx", "src/web/lib/types.ts", "src/web/lib/api.ts", "tests/web/api.test.ts"],
-    "status": "pending"
+    "status": "done"
   },
   {
     "id": "E3-T3",
