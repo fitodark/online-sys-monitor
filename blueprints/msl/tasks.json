@@ -457,7 +457,7 @@
     ],
     "checkpoint": "step-17-e2e",
     "files": ["e2e/monitor.spec.ts", "e2e/a11y.spec.ts"],
-    "status": "pending"
+    "status": "done"
   },
   {
     "id": "E3-T7",
