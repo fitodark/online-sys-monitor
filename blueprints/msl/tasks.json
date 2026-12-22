@@ -187,7 +187,7 @@
     ],
     "checkpoint": "step-07-sondeo",
     "files": ["src/server/probe.ts", "tests/server/probe.test.ts", "tests/fixtures/tls/key.pem", "tests/fixtures/tls/cert.pem"],
-    "status": "pending"
+    "status": "done"
   },
   {
     "id": "E2-T2",
