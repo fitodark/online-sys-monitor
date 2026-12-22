@@ -30,6 +30,7 @@ export type SystemsRouteDeps = {
   db: Db;
   now?: () => Date;
   publish?: (event: MslEvent) => void;
+  scheduler?: { checkNow(id: string): Promise<unknown> };
 };
 
 const httpUrl = z.url({ protocol: /^https?$/ });
@@ -76,7 +77,7 @@ const idParam = zValidator("param", z.object({ id: z.uuid() }), (result, c) => {
 });
 
 export function createSystemsRoutes(deps: SystemsRouteDeps) {
-  const { config, db, publish } = deps;
+  const { config, db, publish, scheduler } = deps;
   const now = deps.now ?? (() => new Date());
   const key = config.MSL_ENCRYPTION_KEY;
 
@@ -189,6 +190,22 @@ export function createSystemsRoutes(deps: SystemsRouteDeps) {
     if (system === undefined) return notFound(c);
     publish?.({ type: "system.updated", system });
     return c.json(system);
+  });
+
+  routes.post("/:id/check-now", requireAction("system.check"), idParam, async (c) => {
+    const { id } = c.req.valid("param");
+    const row = await getSystem(db, id);
+    if (row === undefined) return notFound(c);
+    if (row.isPaused) {
+      return c.json(errorBody("CONFLICT", "A paused system cannot be checked"), 409);
+    }
+    if (scheduler === undefined) {
+      return c.json(errorBody("INTERNAL", "The scheduler is not running"), 500);
+    }
+    await audit(db, c, "system.check_now", id, {});
+    // Fire and forget: the result arrives through recordCheck and the live events.
+    void scheduler.checkNow(id);
+    return c.json({ queued: true }, 202);
   });
 
   return routes;

@@ -242,7 +242,7 @@
     ],
     "checkpoint": "step-09-planificador",
     "files": ["src/server/monitor/scheduler.ts", "src/server/index.ts", "src/server/app.ts", "src/server/systems/routes.ts", "tests/server/scheduler.test.ts"],
-    "status": "pending"
+    "status": "done"
   },
   {
     "id": "E2-T4",
