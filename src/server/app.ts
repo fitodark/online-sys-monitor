@@ -8,6 +8,8 @@ import { csrfGuard, errorBody } from "./auth/middleware.ts";
 import { createAuthRoutes } from "./auth/routes.ts";
 import type { Db } from "./db/client.ts";
 import type { AppConfig } from "./env.ts";
+import { createEventBus, createEventsRoutes, type EventBus } from "./events.ts";
+import { createReportsRoutes } from "./reports.ts";
 import type { MslEvent } from "./systems/repo.ts";
 import { createSystemsRoutes } from "./systems/routes.ts";
 
@@ -17,6 +19,9 @@ export type AppDeps = {
   now?: () => Date;
   publish?: (event: MslEvent) => void;
   scheduler?: SchedulerHandle;
+  bus?: EventBus;
+  /** SSE heartbeat; 25 s unless a test needs it sooner. */
+  sseHeartbeatMs?: number;
 };
 
 export type SchedulerHandle = {
@@ -88,6 +93,17 @@ export function createApp(deps: AppDeps): Hono {
   app.use("/api/*", csrfGuard());
   app.route("/api/auth", createAuthRoutes({ config, db, now }));
   app.route("/api/systems", createSystemsRoutes({ config, db, now, publish, scheduler }));
+  app.route(
+    "/api/events",
+    createEventsRoutes({
+      config,
+      db,
+      now,
+      bus: deps.bus ?? createEventBus(),
+      heartbeatMs: deps.sseHeartbeatMs,
+    }),
+  );
+  app.route("/api", createReportsRoutes({ config, db, now }));
 
   // Registered after every app.route(...): Hono resolves in registration order.
   app.all("/api/*", (c) => c.json(notFoundBody(), 404));
