@@ -324,7 +324,7 @@
     ],
     "checkpoint": "step-12-tema",
     "files": ["src/web/styles/globals.css", "src/web/index.html", "src/web/main.tsx", "src/web/lib/theme.ts", "tests/web/theme.test.ts"],
-    "status": "pending"
+    "status": "done"
   },
   {
     "id": "E3-T2",

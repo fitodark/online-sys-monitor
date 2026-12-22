@@ -1,0 +1,82 @@
+@import "tailwindcss" source("../");
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --background: #f8fafc;
+  --surface: #ffffff;
+  --surface-2: #f1f5f9;
+  --border: #e2e8f0;
+  --foreground: #0f172a;
+  --muted-foreground: #475569;
+  --primary: #4f46e5;
+  --primary-foreground: #ffffff;
+  --status-up: #15803d;
+  --status-up-bg: #dcfce7;
+  --status-degraded: #b45309;
+  --status-degraded-bg: #fef3c7;
+  --status-down: #b91c1c;
+  --status-down-bg: #fee2e2;
+  --status-paused: #475569;
+  --status-paused-bg: #f1f5f9;
+  color-scheme: light;
+}
+
+.dark {
+  --background: #0b1120;
+  --surface: #111827;
+  --surface-2: #1e293b;
+  --border: #334155;
+  --foreground: #e2e8f0;
+  --muted-foreground: #94a3b8;
+  --primary: #818cf8;
+  --primary-foreground: #0b1120;
+  --status-up: #4ade80;
+  --status-up-bg: #0f2a1c;
+  --status-degraded: #fbbf24;
+  --status-degraded-bg: #2a1f0a;
+  --status-down: #f87171;
+  --status-down-bg: #2d1214;
+  --status-paused: #94a3b8;
+  --status-paused-bg: #1e293b;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-status-up: var(--status-up);
+  --color-status-up-bg: var(--status-up-bg);
+  --color-status-degraded: var(--status-degraded);
+  --color-status-degraded-bg: var(--status-degraded-bg);
+  --color-status-down: var(--status-down);
+  --color-status-down-bg: var(--status-down-bg);
+  --color-status-paused: var(--status-paused);
+  --color-status-paused-bg: var(--status-paused-bg);
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --animate-pulse-ring: pulse-ring 2s ease-out infinite;
+
+  @keyframes pulse-ring {
+    0% {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--status-down) 45%, transparent);
+    }
+    70% {
+      box-shadow: 0 0 0 10px transparent;
+    }
+    100% {
+      box-shadow: 0 0 0 0 transparent;
+    }
+  }
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
