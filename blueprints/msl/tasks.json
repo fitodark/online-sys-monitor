@@ -215,7 +215,7 @@
     ],
     "checkpoint": "step-08-estados",
     "files": ["src/server/monitor/state.ts", "src/server/monitor/record.ts", "src/server/env.ts", "tests/server/monitor-state.test.ts"],
-    "status": "pending"
+    "status": "done"
   },
   {
     "id": "E2-T3",

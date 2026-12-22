@@ -48,6 +48,9 @@ const configSchema = z.object({
   MSL_ENCRYPTION_KEY: z
     .base64()
     .refine((value) => Buffer.from(value, "base64").length === 32, "must be 32 bytes in base64"),
+  PROBE_TICK_MS: z.coerce.number().int().min(200).max(10_000).default(1000),
+  PROBE_CONCURRENCY: z.coerce.number().int().min(1).max(100).default(10),
+  FAILURE_THRESHOLD: z.coerce.number().int().min(1).max(10).default(3),
 });
 
 export type AppConfig = z.infer<typeof configSchema>;
