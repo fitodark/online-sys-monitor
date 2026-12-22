@@ -375,7 +375,7 @@
     ],
     "checkpoint": "step-14-router-login",
     "files": ["src/web/router.tsx", "src/web/pages/login.tsx", "src/web/pages/dashboard.tsx", "src/web/components/app-shell.tsx", "src/web/main.tsx"],
-    "status": "pending"
+    "status": "done"
   },
   {
     "id": "E3-T4",
