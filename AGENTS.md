@@ -5,16 +5,23 @@ sistemas cada 30 s desde el servidor y muestra un panel en vivo (verde/ámbar/ro
 
 ## Comandos
 
-| Tarea                           | Comando                                                                   |
-| ------------------------------- | ------------------------------------------------------------------------- |
-| Instalar                        | `pnpm install`                                                            |
-| BD local (Docker, puerto 55432) | `pnpm db:up` · `pnpm db:down`                                             |
-| Dev                             | `pnpm dev` — API http://localhost:3000 · SPA http://localhost:5173        |
-| Build                           | `pnpm build`                                                              |
-| Typecheck / Lint                | `pnpm typecheck` · `pnpm lint`                                            |
-| Pruebas                         | `pnpm test` (requiere `pnpm db:up`) · `pnpm test:e2e` (tras `pnpm build`) |
-| Humo del build                  | `pnpm smoke`                                                              |
-| Migraciones                     | `pnpm db:generate` · `pnpm db:migrate` · `pnpm db:check`                  |
+| Tarea                           | Comando                                                                  |
+| ------------------------------- | ------------------------------------------------------------------------ |
+| Instalar                        | `pnpm install`                                                           |
+| BD local (Docker, puerto 55432) | `pnpm db:up` · `pnpm db:down`                                            |
+| Dev                             | `pnpm dev` — API http://localhost:3000 · SPA http://localhost:5173       |
+| Build                           | `pnpm build`                                                             |
+| Typecheck / Lint                | `pnpm typecheck` · `pnpm lint`                                           |
+| Pruebas                         | `pnpm test` (requiere la BD local) · `pnpm test:e2e` (tras `pnpm build`) |
+| Humo del build                  | `pnpm smoke`                                                             |
+| Migraciones                     | `pnpm db:generate` · `pnpm db:migrate` · `pnpm db:check`                 |
+
+**BD local, dos opciones** (usa una; `DATABASE_URL` y `DATABASE_URL_TEST` de `.env` deciden cuál):
+
+- **Docker:** `pnpm db:up`, puerto 55432, los valores de `.env.example`.
+- **PostgreSQL 18 instalado en el equipo** (p. ej. Windows, puerto 5433): sin `pnpm db:up`. Crear una vez el
+  rol `msl` y las bases `msl` y `msl_test` con ese rol como dueño, apuntar ambas URLs a ese puerto y correr
+  `pnpm db:migrate`. Donde se pida `pnpm db:up`, basta con que ese servicio esté corriendo.
 
 **Gate:** `pnpm typecheck && pnpm lint && pnpm test` antes de dar por terminada una tarea.
 

@@ -5,22 +5,29 @@ cada 30 s desde el servidor y muestra un panel visual en vivo (En línea / Degra
 
 ## Comandos
 
-| Tarea                   | Comando                                                                                 |
-| ----------------------- | --------------------------------------------------------------------------------------- |
-| Instalar                | `pnpm install`                                                                          |
-| BD local arriba / abajo | `pnpm db:up` · `pnpm db:down` (Postgres 18.7 en `127.0.0.1:55432`)                      |
-| Dev (API + SPA)         | `pnpm dev` — API http://localhost:3000 · SPA http://localhost:5173                      |
-| Build                   | `pnpm build` (Vite → `dist/public`, tsc → `dist/server`)                                |
-| Arrancar build          | `pnpm start`                                                                            |
-| Typecheck               | `pnpm typecheck`                                                                        |
-| Lint / formato          | `pnpm lint` · `pnpm lint:fix` · `pnpm format`                                           |
-| Pruebas                 | `pnpm test` · un archivo: `pnpm test tests/server/auth.test.ts` (requiere `pnpm db:up`) |
-| E2E                     | `pnpm build && pnpm test:e2e`                                                           |
-| Humo                    | `pnpm smoke` · contra un servidor corriendo: `pnpm smoke --url http://127.0.0.1:3300`   |
-| Migración nueva         | `pnpm db:generate` → revisar el SQL nuevo en `drizzle/`                                 |
-| Aplicar / verificar     | `pnpm db:migrate` · `pnpm db:check`                                                     |
-| Crear usuario           | `MSL_NEW_USER_PASSWORD='...' pnpm user:create --username ana --role admin`              |
-| Desactivar usuario      | `pnpm user:disable --username ana`                                                      |
+| Tarea                   | Comando                                                                                |
+| ----------------------- | -------------------------------------------------------------------------------------- |
+| Instalar                | `pnpm install`                                                                         |
+| BD local arriba / abajo | `pnpm db:up` · `pnpm db:down` (Postgres 18.7 en `127.0.0.1:55432`)                     |
+| Dev (API + SPA)         | `pnpm dev` — API http://localhost:3000 · SPA http://localhost:5173                     |
+| Build                   | `pnpm build` (Vite → `dist/public`, tsc → `dist/server`)                               |
+| Arrancar build          | `pnpm start`                                                                           |
+| Typecheck               | `pnpm typecheck`                                                                       |
+| Lint / formato          | `pnpm lint` · `pnpm lint:fix` · `pnpm format`                                          |
+| Pruebas                 | `pnpm test` · un archivo: `pnpm test tests/server/auth.test.ts` (requiere la BD local) |
+| E2E                     | `pnpm build && pnpm test:e2e`                                                          |
+| Humo                    | `pnpm smoke` · contra un servidor corriendo: `pnpm smoke --url http://127.0.0.1:3300`  |
+| Migración nueva         | `pnpm db:generate` → revisar el SQL nuevo en `drizzle/`                                |
+| Aplicar / verificar     | `pnpm db:migrate` · `pnpm db:check`                                                    |
+| Crear usuario           | `MSL_NEW_USER_PASSWORD='...' pnpm user:create --username ana --role admin`             |
+| Desactivar usuario      | `pnpm user:disable --username ana`                                                     |
+
+**BD local, dos opciones** (usa una; `DATABASE_URL` y `DATABASE_URL_TEST` de `.env` deciden cuál):
+
+- **Docker:** `pnpm db:up`, puerto 55432, los valores de `.env.example`.
+- **PostgreSQL 18 instalado en el equipo** (p. ej. Windows, puerto 5433): sin `pnpm db:up`. Crear una vez el
+  rol `msl` y las bases `msl` y `msl_test` con ese rol como dueño, apuntar ambas URLs a ese puerto y correr
+  `pnpm db:migrate`. Donde se pida `pnpm db:up`, basta con que ese servicio esté corriendo.
 
 **Gate:** `pnpm typecheck && pnpm lint && pnpm test` pasa antes de marcar cualquier tarea como hecha.
 
